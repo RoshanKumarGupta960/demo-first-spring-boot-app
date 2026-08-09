@@ -4,6 +4,17 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+### Environment and Secrets ###
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+*.p12
+credentials.json
+secrets.json
+config/secrets/
+
 ### STS ###
 .apt_generated
 .classpath
@@ -31,3 +42,28 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Logs ###
+logs/
+*.log
+*.log.*
+
+### Docker ###
+docker-compose.override.yml
+
+### OS ###
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+### Application Specific ###
+heap*.bin
+heap*.hprof
+*.tmp
+temp/
+tmp/
+

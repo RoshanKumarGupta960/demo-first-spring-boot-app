@@ -1,45 +1,137 @@
-**Edit a file, create a new file, and clone from Bitbucket in under 2 minutes**
+# PayPal Payment Integration Service
 
-When you're done, you can delete the content in this README and update the file with details for others getting started with your repository.
+A Spring Boot microservice for PayPal payment integration with circuit breaker resilience, Kafka event streaming, monitoring, and API documentation.
 
-*We recommend that you open this README in another tab as you perform the tasks below. You can [watch our video](https://youtu.be/0ocf7u76WSo) for a full demo of all the steps in this tutorial. Open the video in a new tab to avoid leaving Bitbucket.*
+## Getting Started
 
----
+Clone the repo and set up environment:
 
-## Edit a file
+    cp .env.example .env
+    # Edit .env with your PayPal credentials
 
-You’ll start by editing this README file to learn how to edit a file in Bitbucket.
+Start everything with Docker:
 
-1. Click **Source** on the left side.
-2. Click the README.md link from the list of files.
-3. Click the **Edit** button.
-4. Delete the following text: *Delete this line to make a change to the README from Bitbucket.*
-5. After making your change, click **Commit** and then **Commit** again in the dialog. The commit page will open and you’ll see the change you just made.
-6. Go back to the **Source** page.
+    docker-compose up -d
+    docker-compose ps
 
----
+Access the application:
+- API: http://localhost:8081/api/v1/swagger-ui.html
+- Prometheus: http://localhost:9090
+- Grafana: http://localhost:3000 (admin/admin)
 
-## Create a file
+## Local Development
 
-Next, you’ll add a new file to this repository.
+    mvn clean install
+    mvn spring-boot:run
 
-1. Click the **New file** button at the top of the **Source** page.
-2. Give the file a filename of **contributors.txt**.
-3. Enter your name in the empty file space.
-4. Click **Commit** and then **Commit** again in the dialog.
-5. Go back to the **Source** page.
+You'll need MySQL, Kafka, and Zookeeper running. See docker-compose.yml for setup.
 
-Before you move on, go ahead and explore the repository. You've already seen the **Source** page, but check out the **Commits**, **Branches**, and **Settings** pages.
+## API Usage
 
----
+Create a payment:
 
-## Clone a repository
+    curl -X POST http://localhost:8081/api/v1/payments/create \
+      -H "Content-Type: application/json" \
+      -d '{"amount": 99.99, "currency": "USD", "description": "Test"}'
 
-Use these steps to clone from SourceTree, our client for using the repository command-line free. Cloning allows you to work on your files locally. If you don't yet have SourceTree, [download and install first](https://www.sourcetreeapp.com/). If you prefer to clone from the command line, see [Clone a repository](https://confluence.atlassian.com/x/4whODQ).
+Capture the payment (use the returned paypalOrderId):
 
-1. You’ll see the clone button under the **Source** heading. Click that button.
-2. Now click **Check out in SourceTree**. You may need to create a SourceTree account or log in.
-3. When you see the **Clone New** dialog in SourceTree, update the destination path and name if you’d like to and then click **Clone**.
-4. Open the directory you just created to see your repository’s files.
+    curl -X POST "http://localhost:8081/api/v1/payments/capture?token=<orderId>"
 
-Now that you're more familiar with your Bitbucket repository, go ahead and add a new file locally. You can [push your change back to Bitbucket with SourceTree](https://confluence.atlassian.com/x/iqyBMg), or you can [add, commit,](https://confluence.atlassian.com/x/8QhODQ) and [push from the command line](https://confluence.atlassian.com/x/NQ0zDQ).
+Get payment details:
+
+    curl http://localhost:8081/api/v1/payments/{id}
+
+## Configuration
+
+Environment variables (see .env.example):
+
+- DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS - Database config
+- KAFKA_SERVERS - Kafka connection
+- PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET - PayPal API credentials
+- PAYPAL_MODE - SANDBOX or LIVE
+
+Application settings in src/main/resources/application.yml
+
+## Testing
+
+    mvn test
+    mvn test -Dtest=PayPalServiceTest
+
+## Monitoring
+
+Actuator endpoints:
+- http://localhost:8081/api/v1/actuator/health
+- http://localhost:8081/api/v1/actuator/metrics
+- http://localhost:8081/api/v1/actuator/prometheus
+
+Prometheus queries at http://localhost:9090
+
+## Troubleshooting
+
+Check logs:
+
+    docker-compose logs -f payment-service
+    docker-compose logs mysql
+    docker-compose logs kafka
+
+Verify database:
+
+    docker exec -it payment-db mysql -u root -p payment_db
+    mysql> SELECT * FROM payments;
+
+Check Kafka topics:
+
+    docker exec payment-kafka kafka-topics.sh --bootstrap-server localhost:9092 --list
+
+If circuit breaker is open:
+
+    curl http://localhost:8081/api/v1/actuator/circuitbreakers/paypalService
+    docker-compose restart payment-service
+
+## Deployment
+
+Build Docker image:
+
+    docker build -t paypal-payment-service:1.0.0 .
+
+For production:
+- Use AWS RDS MySQL
+- Use managed Kafka (AWS MSK)
+- Set PAYPAL_MODE=LIVE
+- Configure proper SSL/TLS
+- Enable CloudWatch monitoring
+- Set up Auto Scaling
+
+See DEPLOYMENT_GUIDE.md for more details.
+
+## Architecture
+
+- Controller Layer: REST endpoints
+- Service Layer: PayPalService with circuit breaker
+- Repository Layer: Data access with Spring Data JPA
+- Entity Layer: PaymentEntity with database mapping
+- Event Layer: Kafka event publishing
+- Configuration: PayPal, Kafka, OpenAPI settings
+
+Database schema includes payments table with audit trail.
+
+## Tech Stack
+
+- Java 17, Spring Boot 3.2
+- MySQL 8.0, Spring Data JPA
+- Apache Kafka, Spring Kafka
+- Resilience4j Circuit Breaker
+- PayPal Checkout SDK
+- Prometheus, Grafana
+- Docker & Docker Compose
+- JUnit 5, Mockito
+
+## Resources
+
+- PayPal: https://developer.paypal.com
+- Spring Boot: https://spring.io/projects/spring-boot
+- Kafka: https://kafka.apache.org
+- Prometheus: https://prometheus.io
+
+Version 1.0.0

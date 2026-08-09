@@ -1,0 +1,78 @@
+# Prometheus Configuration for Payment Service Monitoring
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    monitor: 'payment-service-monitor'
+    environment: 'docker'
+
+# Alerting configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+# Load rules once and periodically evaluate them
+rule_files:
+  - "alert_rules.yml"
+
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          service: 'prometheus'
+
+  # Payment Service Application Metrics
+  - job_name: 'payment-service'
+    metrics_path: '/api/v1/actuator/prometheus'
+    static_configs:
+      - targets: ['payment-service:8081']
+        labels:
+          service: 'payment-service'
+          application: 'paypal-payment-service'
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+    scrape_interval: 10s
+    scrape_timeout: 5s
+
+  # Spring Boot Actuator Health Endpoint
+  - job_name: 'payment-service-health'
+    metrics_path: '/api/v1/actuator/health'
+    static_configs:
+      - targets: ['payment-service:8081']
+        labels:
+          service: 'payment-service'
+
+  # MySQL Database Monitoring (if using MySQL exporter)
+  - job_name: 'mysql'
+    static_configs:
+      - targets: ['localhost:9104']
+        labels:
+          service: 'mysql'
+          database: 'payment_db'
+    scrape_interval: 15s
+    scrape_timeout: 10s
+
+  # Kafka Monitoring (if using JMX exporter)
+  - job_name: 'kafka'
+    static_configs:
+      - targets: ['kafka:9092']
+        labels:
+          service: 'kafka'
+    scrape_interval: 15s
+    scrape_timeout: 10s
+
+# Remote storage configuration (optional)
+# remote_write:
+#   - url: "http://remote-storage:9009/api/v1/push"
+#     queue_config:
+#       capacity: 10000
+
+# Service discovery configuration (optional for Eureka)
+# scrape_configs:
+#   - job_name: 'eureka-sd'
+#     eureka_sd_configs:
+#       - server: 'http://localhost:8761/eureka'
